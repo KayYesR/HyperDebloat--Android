@@ -43,7 +43,7 @@ Open HyperDebloat. It shows five steps, highlights the one to do now, and ticks 
 | **1. Allow notifications** | Tap **Allow notifications**, then **Allow**. You will type the pairing code into a notification; that is all it is used for. |
 | **2. Developer options** | Tap **Open About phone**, then tap **OS version** 7 times until it says you are a developer. Come back to HyperDebloat. |
 | **3. Wi-Fi** | Connect to any Wi-Fi network. |
-| **4. Wireless debugging** | Tap **Open Developer options** (on HyperOS: Settings › Additional settings › Developer options). Scroll to **Wireless debugging**, switch it on and tap **Allow**. |
+| **4. Wireless debugging** | Tap **Open Developer options**; it should open at Wireless debugging (on HyperOS: Settings › Additional settings › Developer options). Scroll to **Wireless debugging**, switch it on and tap **Allow**. |
 | **5. Pair** | Tap **Start pairing**. In Developer options, tap the words **Wireless debugging** (not the switch), then **Pair device with pairing code**. A 6-digit code appears. Pull down the notification bar, tap **Enter code** on the HyperDebloat notification, type the code and send it. |
 
 Pairing is needed only once. If the notification has no **Enter code** box, tap **No reply box in the message? Type the code here** in HyperDebloat and use split screen (Settings on one half, HyperDebloat on the other).
@@ -53,7 +53,7 @@ Pairing is needed only once. If the notification has no **Enter code** box, tap 
 | Step | What happens |
 |---|---|
 | **1. Check your phone** | Tap **Check now**. HyperDebloat reads every app and rates it. Nothing is changed. The bar at the bottom shows how far it has got. |
-| **2. Remove junk** | Tap **Review and remove**. The removable apps are listed in sections. **Safe** junk is already ticked, and so are Google TV, Google One, Mi Store, Netflix and Amazon. Look through each section, untick anything you use, then tap **Remove**. |
+| **2. Remove junk** | Tap **Review and remove**. Every app on the phone is listed, in sections, with its ratings. **Safe** junk is already ticked, and so are Google TV, Google One, Mi Store, Netflix and Amazon. Look through each section, untick anything you use, then tap **Remove**. |
 | **3. Restart your phone** | Tap **Restart now**. Afterwards, check calls, camera, GPS, payments and fingerprint. |
 | **4. Turn off ads** | Tap **Start**. HyperDebloat opens each ad setting on your phone, one by one. Turn it off, come back and tap **Done, next**. Needs no Wi-Fi or debugging. |
 | **5. Turn off debugging** | When everything works, tap **Open Developer options**, tap **Revoke USB debugging authorisations**, then turn Developer options off. Next time, HyperDebloat asks you to turn it on and pair again. |
@@ -69,10 +69,10 @@ Tip: open the apps you use most just before **Check now**, so the check can see 
 | 🟡 **Minor risk** | A small feature may stop working. | No |
 | 🟠 **Risky** | A notable feature may stop working. | No, and it cannot be ticked in Remove junk |
 | 🔴 **Unsafe** | Can stop the phone working properly. | No, and it cannot be ticked in Remove junk |
-| ⚪ **Unknown** | No list knows what it does. | No |
+| ⚪ **Unknown** | No list knows what it does. | No, and it cannot be ticked in Remove junk |
 | 🔵 **App** | An ordinary app (installed by you or at setup). | No, except Amazon, Netflix and Mi Store |
 
-Tap **ⓘ** on any app to see why it got its rating.
+Under each app are the separate ratings behind the final one: **Phone** (does anything else on the phone need it?) and the three online lists, **UAD-ng**, **fadeltd** and **ovsky**. A dash means that list does not know the app. Tap **ⓘ** on any app to see why it got its rating.
 
 **Essential Google apps** (Play Store, Play services, Google app, Chrome, Gmail, YouTube, Meet, Maps) have their own box with one line of advice each. They are never ticked for you. Play Store and Play services can never be removed.
 
@@ -159,7 +159,7 @@ The lists are [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal
 - The two lists that know it both say safe and nothing is using it right now: one step lower.
 - Only one list knows it: never green, because it cannot be cross-checked.
 - No list knows it: flagged grey, because nothing says what it does. A few packages that are new in HyperOS 4 (carrier settings, call screens, contact picker and similar) have a rating and description built in until the lists cover them.
-- Remove junk never offers grey packages; Choose apps yourself lets you tick them after a warning.
+- Remove junk shows grey packages but does not let you tick them; Choose apps yourself does, after a warning.
 - What ends up green is split in two: **Safe** when the phone and all three lists agree, **Mostly okay** otherwise.
 
 ### Ordinary apps and setup junk

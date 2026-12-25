@@ -106,9 +106,12 @@ class ScreenshotTest {
     }
 
     @Test fun lists() {
-        val green = rows.filter { it.tier == Tier.SAFE || it.tier == Tier.MOSTLY || it.atSetup || it.category == "Essential Google apps" }
+        val sc = listOf(listOf(1, 1, 1, 1), listOf(1, 1, 1, 1), listOf(1, 1, 1, 0), listOf(3, 3, 4, 0), listOf(2, 1, 1, 0), listOf(1, 1, 1, 1),
+            listOf(2, 1, 2, 1), listOf(3, 2, 2, 3), listOf(4, 4, 4, 4), listOf(4, 4, 4, 0), listOf(1, 0, 0, 0), listOf(1, 1, 0, 0))
+        val rows = rows.mapIndexed { i, r -> r.copy(scores = sc[i]) }
+        val green = rows
         shot("3_remove_junk") { PickContent(PickSpec("Remove junk", green, "Remove selected", true, "", false, simple = true,
-            intro = "Junk is already ticked. Untick anything you want to keep, then tap Remove."), apps) {} }
+            intro = "Every app, with its ratings. Junk is already ticked: untick anything you want to keep, then tap Remove."), apps) {} }
         shot("3_custom") { PickContent(PickSpec("Choose apps", rows, "Remove selected", true, "", true, intro = "Every app on the phone, colour-coded. Tap ⓘ to see why."), apps) {} }
         shot("3_custom_dark", dark = true) { PickContent(PickSpec("Choose apps", rows, "Remove selected", true, "", true), apps) {} }
         val restore = listOf(

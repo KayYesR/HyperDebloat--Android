@@ -347,6 +347,16 @@ class HyperOs4Test {
         assertFalse(Classifier.ordinaryRow("com.user.app", lists, f, null).preTick)
     }
 
+    @Test fun everyRowCarriesThePhonesAndEachListsRating() {
+        val f = facts("com.google.android.videos", "com.user.app", "com.unknown.thing")
+        lists.uad["com.google.android.videos"] = ListEntry(1, "Recommended", "")
+        lists.ovsky["com.google.android.videos"] = ListEntry(3, "phase3_risky", "")
+        f["com.google.android.videos"]!!.usedBy.add("com.user.app")
+        assertEquals(listOf(3, 1, 0, 3), Classifier.rating("com.google.android.videos", true, lists, f)!!.scores)
+        assertEquals(listOf(1, 0, 0, 0), Classifier.rating("com.unknown.thing", true, lists, f)!!.scores)
+        assertEquals(listOf(1, 0, 0, 0), Classifier.ordinaryRow("com.user.app", lists, f, null).scores)
+    }
+
     @Test fun removalsAreRememberedAcrossASystemUpdate() {
         val st = EngineTest.MemStorage()
         st.files["M_OS3/removed_state.json"] = Json.stringify(mapOf("com.a" to "2026-11-01 10:00:00"))
@@ -414,7 +424,7 @@ class ScanCacheTest {
         val st = EngineTest.MemStorage()
         val rows = listOf(
             Row(Tier.MOSTLY, "MOSTLY OK", "com.miui.analytics", "Analytics \"quoted\"\nline", "green", "UAD", "why",
-                userApp = false, category = "Ads & tracking", atSetup = true, note = "n", preTick = true),
+                userApp = false, category = "Ads & tracking", atSetup = true, note = "n", preTick = true, scores = listOf(1, 2, 0, 4)),
             Row(Tier.UNSAFE, "UNSAFE", "com.android.vending", "", "", "", "", userApp = true, locked = true),
         )
         ScanCache.save(st, "model|build", 1000L, "10:30", rows)

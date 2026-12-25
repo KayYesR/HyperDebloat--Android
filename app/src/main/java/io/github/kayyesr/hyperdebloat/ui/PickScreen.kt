@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -68,6 +70,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.kayyesr.hyperdebloat.core.Tier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -282,6 +285,8 @@ private fun LegendList(spec: PickSpec) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        if (!restore) Text("The badge is the final rating. Under it: what your phone says (does anything else need this app?) and what each " +
+            "of the 3 online lists says. A dash means that list does not know the app.", style = MaterialTheme.typography.bodyMedium)
         Text("Tap ⓘ on any row to see why it got its rating.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -307,14 +312,14 @@ private fun PackageItem(r: PkgRow, label: String, apps: AppLookup, checked: Bool
     val style = badgeFor(r)
     val bg = if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else Color.Transparent
     Row(
-        Modifier.fillMaxWidth().background(bg).clickable(enabled = enabled, onClick = onToggle).height(72.dp),
+        Modifier.fillMaxWidth().background(bg).clickable(enabled = enabled, onClick = onToggle).height(IntrinsicSize.Min).heightIn(min = 72.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(style.colour))
         Spacer(Modifier.width(12.dp))
         AppIcon(r.pkg, label, apps)
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(label.ifEmpty { friendlyName(r.pkg) }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -329,9 +334,25 @@ private fun PackageItem(r: PkgRow, label: String, apps: AppLookup, checked: Bool
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            if (r.scores.isNotEmpty()) Scores(r.scores, Modifier.padding(top = 6.dp))
         }
         IconButton(onClick = onInfo) { Icon(Icons.Filled.Info, contentDescription = "Details", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
         Checkbox(checked = checked, onCheckedChange = { onToggle() }, enabled = enabled)
+    }
+}
+
+/** The phone's own rating and each list's, side by side. A dash means that list does not know the app. */
+@Composable
+private fun Scores(scores: List<Int>, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth()) {
+        Classifier.RATERS.zip(scores).forEach { (who, code) ->
+            val s = if (code == 0) null else tierStyle(Tier.of(code))
+            Column(Modifier.weight(1f)) {
+                Text(who, fontSize = 10.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(if (code == 2) "Minor" else s?.label ?: "–", fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    color = s?.colour ?: MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -347,6 +368,7 @@ private fun DetailsSheet(r: PkgRow, label: String, apps: AppLookup, checked: Boo
             }
             Badge(badgeFor(r))
         }
+        if (r.scores.isNotEmpty()) Scores(r.scores)
         if (r.note.isNotEmpty()) Field("Advice", r.note)
         if (r.description.isNotEmpty()) Field("What it does", r.description)
         Field("What the phone says", r.phone)

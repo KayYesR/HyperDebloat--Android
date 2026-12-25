@@ -202,7 +202,7 @@ fun HomeContent(
                         doneText = if (counts == null) "Done. Tap to check again." else "$safe safe, $mostly mostly okay. Tap to check again.", button = "Check now", onClick = onScan,
                         onCardClick = onScan)
                     StepCard(2, "Remove junk", state(1),
-                        "Shows the apps that can be removed, in sections. Junk is already ticked; untick anything you want to keep.",
+                        "Shows every app with its ratings, in sections. Junk is already ticked; untick anything you want to keep.",
                         doneText = "Done. Tap to open the list again.", button = "Review and remove", onClick = onReview,
                         onCardClick = onReview,
                         extra = {

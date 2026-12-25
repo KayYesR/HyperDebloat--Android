@@ -68,6 +68,11 @@ data class Row(
     val note: String = "",
     /** Ticked for the user in Remove junk although it is an everyday app (Classifier.PRE_TICKED). */
     val preTick: Boolean = false,
+    /**
+     * The separate ratings behind the final one: the phone's own, then each list's (1 safe .. 4 unsafe, 0 = the list
+     * does not know it). In [Classifier.RATERS] order; empty for rows that are not rated (Bring apps back).
+     */
+    val scores: List<Int> = emptyList(),
 )
 
 /** One community-list entry. */

@@ -5,7 +5,7 @@ package io.github.kayyesr.hyperdebloat.core
  * throw them away. Saved per phone and OS build; dropped after anything is removed or restored.
  */
 object ScanCache {
-    private const val FILE = "last_scan.json"
+    private const val FILE = "last_scan_2.json"
     /** Older results are checked again, since apps may have been installed or updated since. */
     const val MAX_AGE_MS = 12 * 60 * 60 * 1000L
 
@@ -24,7 +24,7 @@ object ScanCache {
                 "tier" to r.tier.code.toString(), "risk" to r.risk, "pkg" to r.pkg, "description" to r.description,
                 "phone" to r.phone, "lists" to r.lists, "reason" to r.reason, "userApp" to r.userApp.toString(),
                 "category" to r.category, "ordinary" to r.ordinary.toString(), "atSetup" to r.atSetup.toString(),
-                "locked" to r.locked.toString(), "note" to r.note, "preTick" to r.preTick.toString(),
+                "locked" to r.locked.toString(), "note" to r.note, "preTick" to r.preTick.toString(), "scores" to r.scores.joinToString(" "),
             )
             fields.forEachIndexed { j, (k, v) ->
                 if (j > 0) sb.append(',')
@@ -54,6 +54,7 @@ object ScanCache {
                     description = s("description"), phone = s("phone"), lists = s("lists"), reason = s("reason"),
                     userApp = b("userApp"), category = s("category"), ordinary = b("ordinary"), atSetup = b("atSetup"),
                     locked = b("locked"), note = s("note"), preTick = b("preTick"),
+                    scores = s("scores").split(" ").mapNotNull { it.toIntOrNull() },
                 )
             }
             if (rows.isEmpty()) null else Saved(deviceKey, time, m["shown"] as? String ?: "", rows)

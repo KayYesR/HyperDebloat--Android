@@ -181,6 +181,11 @@ object Classifier {
         return "Xiaomi & Android services"
     }
 
+    /** Who rates an app, in the order of [Row.scores]. */
+    val RATERS = listOf("Phone", "UAD-ng", "fadeltd", "ovsky")
+
+    private fun scores(phone: Int, src: Map<String, ListEntry>) = listOf(phone) + RATERS.drop(1).map { src[it]?.tier ?: 0 }
+
     private fun sources(pkg: String, idx: ListIndex): LinkedHashMap<String, ListEntry> {
         val k = pkg.lowercase()
         val src = LinkedHashMap<String, ListEntry>()
@@ -204,7 +209,8 @@ object Classifier {
         val f = facts[pkg.lowercase()]
         if (f == null || !f.seen) {
             return Row(Tier.FLAGGED, Tier.FLAGGED.label, pkg, desc, "no data", lists,
-                "the phone returned no details for this package - not touched", f)
+                "the phone returned no details for this package - not touched", f,
+                category = category(pkg, desc, false, ""), scores = scores(0, src))
         }
 
         val pv = phoneVerdict(f, isSystem)
@@ -296,6 +302,7 @@ object Classifier {
             category = category(pkg, desc, pv.hasIcon, f.partition),
             note = note,
             preTick = PRE_TICKED.contains(pkg.lowercase()) && tier in 1..2,
+            scores = scores(pv.tier, src),
         )
     }
 
@@ -326,6 +333,8 @@ object Classifier {
             phone = "ordinary app (not a system app), installed $whenText by $by", lists = listsSay(src), reason = reason,
             facts = f, userApp = true, category = cat, ordinary = true, atSetup = atSetup,
             preTick = PRE_TICKED.contains(pkg.lowercase()),
+            // The phone's rating says only whether something else on it needs this app.
+            scores = scores(if (f != null && f.seen) phoneVerdict(f, false).tier else 0, src),
         )
     }
 

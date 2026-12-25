@@ -75,16 +75,26 @@ fun SetupScreen(vm: MainViewModel) {
             ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
+    /** Developer options, scrolled to Wireless debugging. Phones that do not know the extra just open Developer options. */
+    fun openWireless() {
+        val key = ":settings:fragment_args_key"
+        val at = "toggle_adb_wireless"
+        try {
+            ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(key, at)
+                .putExtra(":settings:show_fragment_args", android.os.Bundle().apply { putString(key, at) })
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        } catch (_: Exception) { open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }
+    }
     SetupContent(
         step = step,
         checking = checking,
         pairingStatus = pairing,
         onOpenAbout = { open(Settings.ACTION_DEVICE_INFO_SETTINGS) },
         onOpenWifi = { open(Settings.ACTION_WIFI_SETTINGS) },
-        onOpenDev = { open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) },
+        onOpenDev = { openWireless() },
         onStartPairing = {
             vm.startPairing()
-            open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            openWireless()
         },
         onAllowNotifications = {
             if (Build.VERSION.SDK_INT >= 33 &&

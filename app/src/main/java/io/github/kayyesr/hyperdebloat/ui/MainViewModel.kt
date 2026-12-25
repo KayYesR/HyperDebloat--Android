@@ -591,18 +591,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun appName(pkg: String) = appInfo.label(pkg).ifEmpty { pkg }
 
     private suspend fun recommended(rows: List<Row>) {
-        // Safe and mostly-okay packages, setup junk, and the essential Google apps (in their own box, never ticked).
-        val green = rows.filter {
-            it.tier == Tier.SAFE || it.tier == Tier.MOSTLY || (it.tier == Tier.APP && it.atSetup) || it.category == "Essential Google apps" || it.preTick
-        }
-        if (green.none { it.tier == Tier.SAFE || it.tier == Tier.MOSTLY || it.atSetup || it.preTick }) {
-            notice("Nothing safe to remove", "Nothing on this phone is rated safe. Use Custom to look at the rest.")
-            return
-        }
-        step("Recommended: ${green.size} packages")
-        val picked = pick(PickSpec("Remove junk", green, "Remove selected", true,
+        // Every app is listed, in sections, with its ratings. Only the junk is ticked; risky ones can be seen but not ticked here.
+        step("Remove junk: ${rows.size} packages")
+        val picked = pick(PickSpec("Remove junk", rows, "Remove selected", true,
             "", false, simple = true,
-            intro = "Junk is already ticked. Check each section, untick anything you want to keep, then tap Remove."))
+            intro = "Every app, with its ratings. Junk is already ticked: untick anything you want to keep, then tap Remove."))
         if (picked.isEmpty()) { logger.line("Back. Nothing was removed."); return }
         if (!ask("Remove ${picked.size} apps?", "You can bring them back with Bring apps back.${iconAppNote(picked)}", yes = "Remove", no = "Cancel")) return
         removePackages(picked)
