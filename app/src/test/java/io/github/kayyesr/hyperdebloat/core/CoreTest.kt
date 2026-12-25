@@ -419,6 +419,24 @@ class MarkerLinesTest {
     }
 }
 
+class ListGroupTest {
+    private fun row(pkg: String, lists: String, scores: List<Int>, locked: Boolean = false) =
+        Row(Tier.MODERATE, "", pkg, "", "", lists, "", scores = scores, locked = locked)
+
+    @Test fun groupsByListAndRating() {
+        val g = Classifier.listGroups(listOf(
+            row("a", "UAD-ng: Recommended | fadeltd: safe", listOf(1, 1, 1, 0)),
+            row("b", "UAD-ng: Recommended | ovsky: phase4_hidden", listOf(4, 1, 0, 3)),
+            row("c", "UAD-ng: Unsafe | fadeltd: danger", listOf(4, 4, 4, 0)),
+            row("d", "UAD-ng: Expert", listOf(1, 3, 0, 0)),
+            row("e", "UAD-ng: Recommended", listOf(1, 1, 0, 0), locked = true),
+            row("f", "not in any list", listOf(1, 0, 0, 0)),
+        ))
+        assertEquals(listOf("UAD-ng: Recommended", "UAD-ng: Expert", "fadeltd: Safe", "ovsky: Hidden"), g.map { it.name })
+        assertEquals(setOf("a", "b"), g[0].pkgs)
+    }
+}
+
 class ScanCacheTest {
     @Test fun savesAndLoadsForTheSamePhoneOnly() {
         val st = EngineTest.MemStorage()

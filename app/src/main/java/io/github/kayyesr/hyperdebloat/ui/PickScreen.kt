@@ -100,6 +100,7 @@ fun PickContent(spec: PickSpec, apps: AppLookup, onDone: (List<PkgRow>) -> Unit)
     }
     var search by remember(spec) { mutableStateOf("") }
     var category by remember(spec) { mutableStateOf("") }
+    var group by remember(spec) { mutableStateOf<Classifier.ListGroup?>(null) }
     var details by remember(spec) { mutableStateOf<PkgRow?>(null) }
     var legend by remember(spec) { mutableStateOf(false) }
     var labels by remember(spec) { mutableStateOf(emptyMap<String, String>()) }
@@ -112,11 +113,19 @@ fun PickContent(spec: PickSpec, apps: AppLookup, onDone: (List<PkgRow>) -> Unit)
     val categories = remember(spec) {
         spec.items.map { it.category }.filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
     }
+    val groups = remember(spec) { if (spec.simple) emptyList() else Classifier.listGroups(spec.items) }
+    /** Ticks exactly this group's apps and shows only those. Tapping it again shows every app; the ticks stay. */
+    fun tickGroup(g: Classifier.ListGroup) {
+        if (group == g) { group = null; return }
+        group = g; category = ""; search = ""
+        ticked.clear()
+        for (r in spec.items) if (r.pkg in g.pkgs && selectable(r)) ticked[r.pkg] = true
+    }
     val visible by remember(spec) {
         derivedStateOf {
             val t = search.trim()
             spec.items.filter { r ->
-                (category.isEmpty() || r.category == category) && (t.isEmpty() || r.pkg.contains(t, true) ||
+                (group?.pkgs?.contains(r.pkg) ?: true) && (category.isEmpty() || r.category == category) && (t.isEmpty() || r.pkg.contains(t, true) ||
                     r.description.contains(t, true) || (labels[r.pkg]?.contains(t, true) == true))
             }
         }
@@ -198,6 +207,17 @@ fun PickContent(spec: PickSpec, apps: AppLookup, onDone: (List<PkgRow>) -> Unit)
                     items(categories) { c -> FilterChip(selected = category == c, onClick = { category = if (category == c) "" else c }, label = { Text(c) }) }
                 }
             } else Spacer(Modifier.height(8.dp))
+
+            // Online lists: tick everything a list puts in one group
+            if (groups.isNotEmpty()) {
+                Text("Tick a whole list", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp))
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(groups, key = { it.name }) { g ->
+                        FilterChip(selected = group == g, onClick = { tickGroup(g) }, label = { Text("${g.name} (${g.pkgs.size})") })
+                    }
+                }
+            }
 
             // List
             Box(Modifier.weight(1f)) {

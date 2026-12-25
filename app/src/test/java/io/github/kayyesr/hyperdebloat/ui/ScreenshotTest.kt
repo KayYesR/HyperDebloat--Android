@@ -8,6 +8,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.foundation.layout.fillMaxSize
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -108,11 +110,19 @@ class ScreenshotTest {
     @Test fun lists() {
         val sc = listOf(listOf(1, 1, 1, 1), listOf(1, 1, 1, 1), listOf(1, 1, 1, 0), listOf(3, 3, 4, 0), listOf(2, 1, 1, 0), listOf(1, 1, 1, 1),
             listOf(2, 1, 2, 1), listOf(3, 2, 2, 3), listOf(4, 4, 4, 4), listOf(4, 4, 4, 0), listOf(1, 0, 0, 0), listOf(1, 1, 0, 0))
-        val rows = rows.mapIndexed { i, r -> r.copy(scores = sc[i]) }
+        val words = listOf("", "Recommended", "Advanced", "Expert", "Unsafe")
+        val fad = listOf("", "safe", "caution", "caution", "danger")
+        val rows = rows.mapIndexed { i, r ->
+            r.copy(scores = sc[i], lists = listOfNotNull(words[sc[i][1]].ifEmpty { null }?.let { "UAD-ng: $it" },
+                fad[sc[i][2]].ifEmpty { null }?.let { "fadeltd: $it" }).joinToString(" | ").ifEmpty { "not in any list" })
+        }
         val green = rows
         shot("3_remove_junk") { PickContent(PickSpec("Remove junk", green, "Remove selected", true, "", false, simple = true,
             intro = "Every app, with its ratings. Junk is already ticked: untick anything you want to keep, then tap Remove."), apps) {} }
         shot("3_custom") { PickContent(PickSpec("Choose apps", rows, "Remove selected", true, "", true, intro = "Every app on the phone, colour-coded. Tap ⓘ to see why."), apps) {} }
+        compose.onNodeWithText("UAD-ng: Recommended (", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$out/3_custom_list.png")
         shot("3_custom_dark", dark = true) { PickContent(PickSpec("Choose apps", rows, "Remove selected", true, "", true), apps) {} }
         val restore = listOf(
             Row(Tier.SAFE, "RESTORE", "com.miui.analytics", "Xiaomi Analytics telemetry.", "", "", "removed by HyperDebloat on 2026-10-28", action = RestoreAction.INSTALL),

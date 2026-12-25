@@ -80,7 +80,7 @@ Under each app are the separate ratings behind the final one: **Phone** (does an
 
 - **Turn off ads**: the ad settings walkthrough, at any time. It only lists settings of apps that are on your phone. Where msa (Xiaomi's ad service) is still installed, it can also be frozen there.
 - **Bring apps back**: undo. Lists everything removed, disabled or frozen, by HyperDebloat or any other tool. Tick what you want back and tap **Restore**.
-- **Choose apps yourself**: for experienced users. Every app on the phone, colour-coded, with search. Opening it and going back is a way to see the ratings without changing anything.
+- **Choose apps yourself**: for experienced users. Every app on the phone, colour-coded, with search. **Tick a whole list** ticks everything one online list puts in one group, for example *UAD-ng: Recommended*, and shows only those apps so you can look them over. It includes apps you installed yourself if the list names them (UAD-ng's Recommended has WhatsApp and Google Authenticator), so untick what you use. Groups a list itself calls unsafe are not offered. Opening it and going back is a way to see the ratings without changing anything.
 - **⋮ menu**: **Reports** (saved check results and logs, tap to share), **Work without Wi-Fi** ([see below](#work-without-wi-fi)).
 
 ## Troubleshooting

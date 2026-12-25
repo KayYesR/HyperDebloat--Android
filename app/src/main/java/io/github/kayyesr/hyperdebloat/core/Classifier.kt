@@ -181,6 +181,30 @@ object Classifier {
         return "Xiaomi & Android services"
     }
 
+    /** One group of an online list ("UAD-ng: Recommended") and its packages on this phone. */
+    data class ListGroup(val name: String, val pkgs: Set<String>)
+
+    private val GROUP_NAMES = mapOf("phase1_safe" to "Safe", "phase2_advanced" to "Advanced", "phase3_risky" to "Risky",
+        "phase4_hidden" to "Hidden", "safe" to "Safe", "caution" to "Caution")
+
+    /**
+     * The lists' own groups, for ticking a whole group at once. Groups a list itself calls unsafe are left out:
+     * ticking those in one go could stop the phone starting. Locked apps are left out too.
+     */
+    fun listGroups(rows: List<Row>): List<ListGroup> {
+        val groups = HashMap<Triple<Int, Int, String>, LinkedHashSet<String>>()
+        for (r in rows) {
+            if (r.locked || r.scores.size != RATERS.size) continue
+            for (part in r.lists.split(" | ")) {
+                val n = RATERS.indexOf(part.substringBefore(": "))
+                if (n < 1 || r.scores[n] !in 1..3) continue
+                groups.getOrPut(Triple(n, r.scores[n], part.substringAfter(": "))) { LinkedHashSet() }.add(r.pkg)
+            }
+        }
+        return groups.toList().sortedWith(compareBy({ it.first.first }, { it.first.second }, { it.first.third }))
+            .map { (k, v) -> ListGroup("${RATERS[k.first]}: ${GROUP_NAMES[k.third] ?: k.third}", v) }
+    }
+
     /** Who rates an app, in the order of [Row.scores]. */
     val RATERS = listOf("Phone", "UAD-ng", "fadeltd", "ovsky")
 
