@@ -308,6 +308,64 @@ class EngineTest {
     }
 }
 
+/** What changed for HyperOS 4 (Android 17) and the "Turn off ads" steps. */
+class HyperOs4Test {
+    private val lists = ListIndex().apply { uad["some.other"] = ListEntry(1, "Recommended", "") }
+    private fun facts(vararg p: String) = HashMap<String, PackageFacts>().apply { for (x in p) put(x.lowercase(), PackageFacts().apply { seen = true; partition = "product" }) }
+
+    /** "User 0" lines have extra fields in Android 17; a frozen app must still be recognised. */
+    @Test fun readsAndroid17UserLine() {
+        fun line(susp: Boolean) = "    User 0: ceDataInode=6465 deDataInode=4630 pccCeDataInode=0 pccDeDataInode=0 installed=true hidden=false " +
+            "suspended=$susp appLockEnabled=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false quarantined=false"
+        fun engine(susp: Boolean) = Engine(FakeShell(mapOf("dumpsys package com.a" to line(susp))), EngineTest.MemStorage(), {}, 37, "test")
+        assertTrue(engine(true).suspendedForUser("com.a"))
+        assertFalse(engine(false).suspendedForUser("com.a"))
+    }
+
+    @Test fun newPackagesAreRatedAndDescribed() {
+        val f = facts("com.xiaomi.ecc", "com.hyper.gallery.plugin", "com.unknown.thing")
+        val ecc = Classifier.rating("com.xiaomi.ecc", true, lists, f)!!
+        assertEquals(Tier.UNSAFE, ecc.tier)
+        assertTrue(ecc.description.contains("emergency"))
+        assertEquals(Tier.MODERATE, Classifier.rating("com.hyper.gallery.plugin", true, lists, f)!!.tier)
+        assertEquals(Tier.FLAGGED, Classifier.rating("com.unknown.thing", true, lists, f)!!.tier)
+        // Once a list knows the package, the lists decide as usual.
+        lists.uad["com.hyper.gallery.plugin"] = ListEntry(4, "Unsafe", "")
+        assertEquals(Tier.UNSAFE, Classifier.rating("com.hyper.gallery.plugin", true, lists, f)!!.tier)
+    }
+
+    @Test fun preTickedApps() {
+        val f = facts("com.google.android.videos", "in.amazon.mShop.android.shopping", "com.user.app")
+        f["com.google.android.videos"]!!.hasIcon = true
+        for (m in listOf(lists.uad, lists.fadeltd)) m["com.google.android.videos"] = ListEntry(1, "safe", "")
+        val tv = Classifier.rating("com.google.android.videos", true, lists, f)!!
+        assertTrue(tv.preTick); assertTrue(tv.userApp) // still named in the confirmation
+        // In use by something important on this phone: not ticked.
+        f["com.google.android.videos"]!!.roles.add("current default home app")
+        assertFalse(Classifier.rating("com.google.android.videos", true, lists, f)!!.preTick)
+        assertTrue(Classifier.ordinaryRow("in.amazon.mShop.android.shopping", lists, f, null).preTick)
+        assertFalse(Classifier.ordinaryRow("com.user.app", lists, f, null).preTick)
+    }
+
+    @Test fun removalsAreRememberedAcrossASystemUpdate() {
+        val st = EngineTest.MemStorage()
+        st.files["M_OS3/removed_state.json"] = Json.stringify(mapOf("com.a" to "2026-11-01 10:00:00"))
+        st.files["Other_OS3/removed_state.json"] = Json.stringify(mapOf("com.b" to "2026-11-01 10:00:00"))
+        val e = Engine(FakeShell(emptyMap()), st, {}, 37, "test").apply { deviceDir = "M_OS4"; model = "M" }
+        assertEquals(setOf("com.a"), e.removedState().keys)
+        e.saveRemovedState(emptyMap()) // this build has its own record now, even if empty
+        assertTrue(e.removedState().isEmpty())
+    }
+
+    @Test fun adStepsOnlyForWhatIsInstalled() {
+        val all = AdGuide.steps { true }
+        assertEquals(all.size, all.map { it.id }.distinct().size)
+        assertTrue(all.all { it.targets.isNotEmpty() && it.doThis.isNotEmpty() && it.path.isNotEmpty() })
+        assertEquals(listOf("personal", "usage"), AdGuide.steps { false }.map { it.id })
+        assertFalse(AdGuide.steps { it != AdGuide.MSA }.any { it.id == "msa" })
+    }
+}
+
 class MarkerLinesTest {
     private val m = "__HD_END_abc__"
 
@@ -356,7 +414,7 @@ class ScanCacheTest {
         val st = EngineTest.MemStorage()
         val rows = listOf(
             Row(Tier.MOSTLY, "MOSTLY OK", "com.miui.analytics", "Analytics \"quoted\"\nline", "green", "UAD", "why",
-                userApp = false, category = "Ads & tracking", atSetup = true, note = "n"),
+                userApp = false, category = "Ads & tracking", atSetup = true, note = "n", preTick = true),
             Row(Tier.UNSAFE, "UNSAFE", "com.android.vending", "", "", "", "", userApp = true, locked = true),
         )
         ScanCache.save(st, "model|build", 1000L, "10:30", rows)

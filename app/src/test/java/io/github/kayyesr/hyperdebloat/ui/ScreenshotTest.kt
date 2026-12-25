@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.foundation.layout.fillMaxSize
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.kayyesr.hyperdebloat.core.AdGuide
 import io.github.kayyesr.hyperdebloat.core.DeviceInfo
 import io.github.kayyesr.hyperdebloat.core.RestoreAction
 import io.github.kayyesr.hyperdebloat.core.Row
@@ -94,6 +95,8 @@ class ScreenshotTest {
         shot("2_home_1_scan") { home(Guide.SCAN, null) }
         shot("2_home_2_review") { home(Guide.REVIEW, counts) }
         shot("2_home_3_restart") { home(Guide.RESTART, counts) }
+        shot("2_home_4_ads") { home(Guide.ADS, null) }
+        shot("2_home_4_lock") { home(Guide.LOCK, null) }
         shot("2_home_4_done") { home(Guide.DONE, counts) }
         shot("2_home_5_failed") {
             HomeContent(dev, null, Guide.SCAN, false, false, "0.5.0", {}, {}, {}, {}, {}, {}, {}, {}, {},
@@ -115,6 +118,16 @@ class ScreenshotTest {
         )
         shot("4_restore") { PickContent(PickSpec("Bring apps back", restore, "Restore selected", false, "", false, simple = true,
             intro = "Tick the apps you want back, then tap Restore."), apps) {} }
+    }
+
+    @Test fun ads() {
+        val steps = AdGuide.steps { true }
+        @Composable fun ads(s: AdsState) = AdsContent(s, {}, {}, {}, {}, {}, {}, {})
+        shot("8_ads_1_start") { ads(AdsState(steps)) }
+        shot("8_ads_2_opened") { ads(AdsState(steps, done = setOf("msa"), opened = "personal")) }
+        shot("8_ads_3_middle") { ads(AdsState(steps, done = setOf("msa", "personal", "usage", "google"), skipped = setOf("security"))) }
+        shot("8_ads_4_finished") { ads(AdsState(steps, done = steps.map { it.id }.toSet())) }
+        shot("8_ads_dark", dark = true) { ads(AdsState(steps.drop(1), done = setOf("personal"))) }
     }
 
     @Test fun progressBar() {

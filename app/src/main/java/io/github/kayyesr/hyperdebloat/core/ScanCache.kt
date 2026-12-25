@@ -24,7 +24,7 @@ object ScanCache {
                 "tier" to r.tier.code.toString(), "risk" to r.risk, "pkg" to r.pkg, "description" to r.description,
                 "phone" to r.phone, "lists" to r.lists, "reason" to r.reason, "userApp" to r.userApp.toString(),
                 "category" to r.category, "ordinary" to r.ordinary.toString(), "atSetup" to r.atSetup.toString(),
-                "locked" to r.locked.toString(), "note" to r.note,
+                "locked" to r.locked.toString(), "note" to r.note, "preTick" to r.preTick.toString(),
             )
             fields.forEachIndexed { j, (k, v) ->
                 if (j > 0) sb.append(',')
@@ -53,7 +53,7 @@ object ScanCache {
                     tier = Tier.of(s("tier").toIntOrNull() ?: 0), risk = s("risk"), pkg = s("pkg"),
                     description = s("description"), phone = s("phone"), lists = s("lists"), reason = s("reason"),
                     userApp = b("userApp"), category = s("category"), ordinary = b("ordinary"), atSetup = b("atSetup"),
-                    locked = b("locked"), note = s("note"),
+                    locked = b("locked"), note = s("note"), preTick = b("preTick"),
                 )
             }
             if (rows.isEmpty()) null else Saved(deviceKey, time, m["shown"] as? String ?: "", rows)

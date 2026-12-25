@@ -8,13 +8,14 @@
 
 - Checks every app on **your** phone and rates how safe it is to remove: from what the phone itself reports, cross-checked with three community debloat lists.
 - Ticks only the safe junk for you, sorted into sections: ads and tracking, games, Xiaomi apps, Google apps and more.
+- Walks you through turning off the ads that are left: it opens each HyperOS ad setting, you flip the switch.
 - Everything can be undone with **Bring apps back**.
 
  Android version of the Windows tool [HyperDebloat](https://github.com/KayYesR/HyperDebloat).
 
 <p>
 <img src="docs/screenshots/setup.png" width="190" alt="One-time setup">
-<img src="docs/screenshots/home.png" width="190" alt="Clean your phone in 3 steps">
+<img src="docs/screenshots/home.png" width="190" alt="Clean your phone in 5 steps">
 <img src="docs/screenshots/remove-junk.png" width="190" alt="Remove junk, in sections">
 <img src="docs/screenshots/bring-back.png" width="190" alt="Bring apps back">
 </p>
@@ -52,8 +53,10 @@ Pairing is needed only once. If the notification has no **Enter code** box, tap 
 | Step | What happens |
 |---|---|
 | **1. Check your phone** | Tap **Check now**. HyperDebloat reads every app and rates it. Nothing is changed. The bar at the bottom shows how far it has got. |
-| **2. Remove junk** | Tap **Review and remove**. The removable apps are listed in sections. **Safe** junk is already ticked. Look through each section, untick anything you use, then tap **Remove**. |
+| **2. Remove junk** | Tap **Review and remove**. The removable apps are listed in sections. **Safe** junk is already ticked, and so are Google TV, Google One, Mi Store, Netflix and Amazon. Look through each section, untick anything you use, then tap **Remove**. |
 | **3. Restart your phone** | Tap **Restart now**. Afterwards, check calls, camera, GPS, payments and fingerprint. |
+| **4. Turn off ads** | Tap **Start**. HyperDebloat opens each ad setting on your phone, one by one. Turn it off, come back and tap **Done, next**. Needs no Wi-Fi or debugging. |
+| **5. Turn off debugging** | When everything works, tap **Open Developer options**, tap **Revoke USB debugging authorisations**, then turn Developer options off. Next time, HyperDebloat asks you to turn it on and pair again. |
 
 Tip: open the apps you use most just before **Check now**, so the check can see what they rely on.
 
@@ -62,12 +65,12 @@ Tip: open the apps you use most just before **Check now**, so the check can see 
 | Label | Meaning | Ticked for you? |
 |---|---|---|
 | 🟢 **Safe** | The phone and all three lists agree it is junk. | Yes |
-| 🟩 **Mostly okay** | Very likely junk, but not every source confirms it. | No: your choice |
+| 🟩 **Mostly okay** | Very likely junk, but not every source confirms it. | No, except Google TV and Google One |
 | 🟡 **Minor risk** | A small feature may stop working. | No |
 | 🟠 **Risky** | A notable feature may stop working. | No, and it cannot be ticked in Remove junk |
 | 🔴 **Unsafe** | Can stop the phone working properly. | No, and it cannot be ticked in Remove junk |
 | ⚪ **Unknown** | No list knows what it does. | No |
-| 🔵 **App** | An ordinary app (installed by you or at setup). | No |
+| 🔵 **App** | An ordinary app (installed by you or at setup). | No, except Amazon, Netflix and Mi Store |
 
 Tap **ⓘ** on any app to see why it got its rating.
 
@@ -75,6 +78,7 @@ Tap **ⓘ** on any app to see why it got its rating.
 
 ### Other options
 
+- **Turn off ads**: the ad settings walkthrough, at any time. It only lists settings of apps that are on your phone. Where msa (Xiaomi's ad service) is still installed, it can also be frozen there.
 - **Bring apps back**: undo. Lists everything removed, disabled or frozen, by HyperDebloat or any other tool. Tick what you want back and tap **Restore**.
 - **Choose apps yourself**: for experienced users. Every app on the phone, colour-coded, with search. Opening it and going back is a way to see the ratings without changing anything.
 - **⋮ menu**: **Reports** (saved check results and logs, tap to share), **Work without Wi-Fi** ([see below](#work-without-wi-fi)).
@@ -97,7 +101,10 @@ Tap **Always allow** only when HyperDebloat just asked for it (turning on **Work
 Tap **Try again**. If it fails again, tap **Show details** and send the text to the developer (see [Reporting a problem](#reporting-a-problem)).
 
 **Some apps were frozen instead of removed.**
-HyperOS refuses to remove some apps. HyperDebloat then freezes them: they stay installed but greyed out, cannot open and show no notifications. **Bring apps back** unfreezes them.
+HyperOS protects some apps. HyperDebloat offers to remove those on the phone's own uninstall screen, where you confirm each one. If you choose **Freeze**, or the phone refuses there too, they are frozen: they stay installed but greyed out, cannot open and show no notifications. **Bring apps back** unfreezes them.
+
+**Turn off ads opened the wrong screen.**
+Xiaomi moves settings between versions. Follow the path shown on the step, and please [report it](#reporting-a-problem) with your HyperOS version.
 
 **A removed app came back.**
 Some apps are put back by updates. The next **Check now** removes it again, and freezes it if it comes back a second time.
@@ -151,12 +158,13 @@ The lists are [UAD-ng](https://github.com/Universal-Debloater-Alliance/universal
 - All three lists say it is junk and nothing red applies: green, or yellow if other apps clearly rely on it or it sits with the hardware drivers.
 - The two lists that know it both say safe and nothing is using it right now: one step lower.
 - Only one list knows it: never green, because it cannot be cross-checked.
-- No list knows it: flagged grey, because nothing says what it does. Remove junk never offers it; Choose apps yourself lets you tick it after a warning.
+- No list knows it: flagged grey, because nothing says what it does. A few packages that are new in HyperOS 4 (carrier settings, call screens, contact picker and similar) have a rating and description built in until the lists cover them.
+- Remove junk never offers grey packages; Choose apps yourself lets you tick them after a warning.
 - What ends up green is split in two: **Safe** when the phone and all three lists agree, **Mostly okay** otherwise.
 
 ### Ordinary apps and setup junk
 
-Apps that are not system apps are listed in blue. An app installed within 2 hours of the first app on the phone is tagged **Installed during setup**: on Xiaomi phones that is when the preloaded junk arrives. Apps restored from your backup arrive at the same time, so blue apps are never ticked for you. Ordinary apps are removed completely, so Bring apps back can only open their Play Store page.
+Apps that are not system apps are listed in blue. An app installed within 2 hours of the first app on the phone is tagged **Installed during setup**: on Xiaomi phones that is when the preloaded junk arrives. Apps restored from your backup arrive at the same time, so blue apps are not ticked for you, except Amazon, Netflix and Mi Store. Ordinary apps are removed completely, so Bring apps back can only open their Play Store page.
 
 YouTube, Chrome, Google Lens, Google Meet, WhatsApp, Instagram, Google Drive and Gmail are never ticked for you, even on phones where they have no icon. Before anything is removed, the confirmation names every ticked app that has an icon on the home screen.
 
@@ -189,7 +197,7 @@ Because the app runs on the phone it is cleaning, a few packages are locked (sho
 - System apps are removed for your user only (`pm uninstall -k --user 0`) and can always be restored. Nothing is deleted from the system partition, OTA updates keep working, and a factory reset restores everything.
 - Bring apps back does not depend on this app's logs: it reads the phone's own record of removed, disabled and frozen packages.
 - After each removal the app checks the package is really gone; some HyperOS versions answer `Success` and keep it.
-- Packages MIUI/HyperOS refuses to remove (`Failure [-1000]`) can be offered to the phone's own uninstall screen. Anything still refused is frozen.
+- Packages MIUI/HyperOS refuses to remove (`Failure [-1000]`) go to the phone's own uninstall screen if you agree. Anything still refused is frozen.
 - Every check saves a dated report: phone model, HyperOS build, every rating, the phone's evidence, the lists' ratings and the final reasoning. Removals are logged too. Copies are written to `Documents/HyperDebloat/<model>_<build>/` on the phone.
 - On the phone itself there is no PC to recover from a bootloop. If you remove red packages and the phone stops booting, the fix may be a factory reset.
 
@@ -199,7 +207,7 @@ Without root, no tool can stop Android putting an app back. HyperDebloat does wh
 
 1. **Update removed first.** If a system app runs an update from the Play Store or GetApps, the update is removed before the app (`pm uninstall-system-updates`, the same idea as Canta's *Reset to factory version*).
 2. **Frozen if the phone will not remove it.** If the phone refuses the removal, keeps the app despite `Success`, or reinstalls it within seconds, the app is frozen instead (`pm suspend`): it stays on the phone with a greyed-out icon, cannot open, and its notifications are hidden.
-3. **Removed again if it comes back, frozen if it comes back twice.** Every check looks at the apps you removed. The first time one returns, it is removed again. If it returns a second time, it is frozen in place. The phone's log from that moment is saved as `came_back_<date>.txt` under Reports.
+3. **Removed again if it comes back, frozen if it comes back twice.** Every check looks at the apps you removed. This also works after a system update. The first time one returns, it is removed again. If it returns a second time, it is frozen in place. The phone's log from that moment is saved as `came_back_<date>.txt` under Reports.
 
 If you want an app back that you removed, use **Bring apps back** (not the Play Store), so the app knows to leave it alone.
 

@@ -1,5 +1,6 @@
 package io.github.kayyesr.hyperdebloat.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,11 +34,17 @@ fun App(vm: MainViewModel) {
         val step by vm.setupStep.collectAsState()
         Box(Modifier.fillMaxSize()) {
             when (val s = screen) {
-                Screen.Setup -> SetupScreen(vm)
+                Screen.Setup -> {
+                    val guide by vm.guide.collectAsState()
+                    // Opened from a home screen that also works without a connection: Back returns there.
+                    BackHandler(enabled = guide == Guide.ADS || guide == Guide.LOCK || guide == Guide.DONE) { vm.goHome() }
+                    SetupScreen(vm)
+                }
                 Screen.Home -> HomeScreen(vm)
                 is Screen.Busy -> BusyScreen(vm, s.title)
                 is Screen.Pick -> PickScreen(vm, s.spec)
                 Screen.Reports -> ReportsScreen(vm)
+                Screen.Ads -> AdsScreen(vm)
             }
             ProgressStrip(barFor(screen, progress, checking, firstCheck, step), Modifier.align(Alignment.BottomCenter))
         }

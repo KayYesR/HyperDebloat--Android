@@ -18,6 +18,34 @@ object Classifier {
         "com.google.android.gm",           // Gmail
     )
 
+    /**
+     * Apps few people use, ticked for the user in Remove junk even though they have an icon. They are still named
+     * in the confirmation. Rated Risky or Unsafe on this phone = not ticked.
+     */
+    val PRE_TICKED = setOf(
+        "com.google.android.videos",                 // Google TV
+        "com.google.android.apps.subscriptions.red", // Google One
+        "com.mi.global.shop",                        // Mi Store
+        "com.netflix.mediaclient",                   // Netflix
+        "in.amazon.mshop.android.shopping",          // Amazon (lower case, as all lookups)
+    )
+
+    /** A package that came with HyperOS 4 / Android 17 and that no list knows yet. */
+    class NewPackage(val minTier: Int, val desc: String)
+
+    /** Lowest rating and a description for new HyperOS 4 packages; without this they would only say "unknown". */
+    val NEW_IN_HYPEROS4 = mapOf(
+        "com.xiaomi.apn" to NewPackage(4, "Carrier settings for mobile data (APN)."),
+        "com.xiaomi.ecc" to NewPackage(4, "Carrier settings for emergency call numbers. Runs as part of the phone system."),
+        "com.xiaomi.carrierconfig" to NewPackage(4, "Carrier settings for calls and mobile data."),
+        "com.android.server.telecomui" to NewPackage(4, "Android's own screens for calls and blocked numbers."),
+        "com.android.contactspicker" to NewPackage(3, "Android's contact picker: lets an app ask for one contact instead of all of them."),
+        "com.android.webapp.service" to NewPackage(3, "Android service that installs web apps."),
+        "com.google.android.verifier" to NewPackage(3, "Google's developer verification, used when apps are installed."),
+        "com.android.eyedropper" to NewPackage(2, "Android's colour picker: lets an app pick a colour from the screen."),
+        "com.hyper.gallery.plugin" to NewPackage(2, "Add-on for the Gallery app."),
+    )
+
     /** How the essential Google apps are handled: lowest rating allowed, and the advice shown with them. */
     class Essential(val minTier: Int, val note: String)
 
@@ -170,7 +198,8 @@ object Classifier {
         // Only system apps are rated. A non-system app is handled as an ordinary app (ordinaryRow).
         if (!isSystem) return null
 
-        val desc = idx.describe(pkg)
+        val fresh = if (src.isEmpty()) NEW_IN_HYPEROS4[pkg.lowercase()] else null
+        val desc = idx.describe(pkg).ifEmpty { fresh?.desc ?: "" }
         val lists = listsSay(src)
         val f = facts[pkg.lowercase()]
         if (f == null || !f.seen) {
@@ -213,6 +242,9 @@ object Classifier {
                 tier = 2
                 notes.add("raised to YELLOW: only one list knows it, so it cannot be cross-checked")
             }
+        } else if (fresh != null) {
+            if (fresh.minTier > tier) tier = fresh.minTier
+            notes.add("new in HyperOS 4, not in any list yet: ${Tier.of(tier).colour} from what it does")
         } else if (idx.loaded) {
             // Unknown to every list: the scan can say what depends on it, but not what it does.
             tier = 0
@@ -263,6 +295,7 @@ object Classifier {
             userApp = pv.hasIcon || KEEP_UNTICKED.contains(pkg.lowercase()) || ess != null,
             category = category(pkg, desc, pv.hasIcon, f.partition),
             note = note,
+            preTick = PRE_TICKED.contains(pkg.lowercase()) && tier in 1..2,
         )
     }
 
@@ -292,6 +325,7 @@ object Classifier {
             tier = Tier.APP, risk = Tier.APP.label, pkg = pkg, description = desc,
             phone = "ordinary app (not a system app), installed $whenText by $by", lists = listsSay(src), reason = reason,
             facts = f, userApp = true, category = cat, ordinary = true, atSetup = atSetup,
+            preTick = PRE_TICKED.contains(pkg.lowercase()),
         )
     }
 

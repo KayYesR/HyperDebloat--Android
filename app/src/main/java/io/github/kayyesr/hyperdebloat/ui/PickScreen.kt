@@ -88,10 +88,11 @@ fun PickScreen(vm: MainViewModel, spec: PickSpec) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PickContent(spec: PickSpec, apps: AppLookup, onDone: (List<PkgRow>) -> Unit) {
-    // Preselection as in the PowerShell version: green background packages only.
+    // Ticked for the user: green background packages, and in Remove junk a few everyday apps few people use.
     val ticked = remember(spec) {
         mutableStateMapOf<String, Boolean>().apply {
-            for (r in spec.items) if (spec.preselectBackground && r.tier == Tier.SAFE && !r.userApp && !r.locked) put(r.pkg, true)
+            for (r in spec.items) if (spec.preselectBackground && !r.locked &&
+                ((r.tier == Tier.SAFE && !r.userApp) || (spec.simple && r.preTick))) put(r.pkg, true)
         }
     }
     var search by remember(spec) { mutableStateOf("") }
@@ -266,12 +267,12 @@ private fun LegendList(spec: PickSpec) {
         tierStyle(Tier.MODERATE).copy(label = "Play Store") to "Was fully uninstalled. Opens its Play Store page.",
     ) else listOf(
         tierStyle(Tier.SAFE) to "Nothing else needs it, and all 3 lists agree.",
-        tierStyle(Tier.MOSTLY) to "Nothing else needs it; 2 of the 3 lists agree. Not ticked for you.",
+        tierStyle(Tier.MOSTLY) to "Nothing else needs it; 2 of the 3 lists agree. Usually not ticked for you.",
         tierStyle(Tier.MODERATE) to "A small feature may stop working.",
         tierStyle(Tier.HIGH) to "A main feature may stop working.",
         tierStyle(Tier.UNSAFE) to "Can stop the phone working. Avoid.",
         tierStyle(Tier.FLAGGED) to "No list knows it. Avoid unless you know it.",
-        tierStyle(Tier.APP) to "A normal app. Never ticked for you.",
+        tierStyle(Tier.APP) to "A normal app. Only Amazon, Netflix and Mi Store are ticked for you.",
         TierStyle("Needed", Color(0xFF9B2C2C)) to "HyperDebloat needs it to run. Can't be ticked.",
     )
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

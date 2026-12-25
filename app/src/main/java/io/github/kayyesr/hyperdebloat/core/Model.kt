@@ -66,6 +66,8 @@ data class Row(
     val action: RestoreAction? = null,
     /** Plain advice shown under the name (essential Google apps). */
     val note: String = "",
+    /** Ticked for the user in Remove junk although it is an everyday app (Classifier.PRE_TICKED). */
+    val preTick: Boolean = false,
 )
 
 /** One community-list entry. */

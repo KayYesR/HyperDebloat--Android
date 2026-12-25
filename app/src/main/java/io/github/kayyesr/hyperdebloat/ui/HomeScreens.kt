@@ -1,6 +1,7 @@
 package io.github.kayyesr.hyperdebloat.ui
 
 import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.animation.core.RepeatMode
@@ -83,6 +84,7 @@ import java.io.File
 
 @Composable
 fun HomeScreen(vm: MainViewModel) {
+    val ctx = LocalContext.current
     val dev by vm.device.collectAsState()
     val counts by vm.counts.collectAsState()
     val guide by vm.guide.collectAsState()
@@ -117,6 +119,13 @@ fun HomeScreen(vm: MainViewModel) {
         onReports = vm::showReports,
         onSaveRaw = vm::setSaveRaw,
         onNoWifi = vm::setNoWifi,
+        onAds = vm::showAds,
+        onSkipAds = vm::skipAds,
+        onDevOptions = {
+            try { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (_: Exception) { ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        },
+        onSkipLock = vm::skipLock,
     )
 }
 
@@ -139,9 +148,13 @@ fun HomeContent(
     onNoWifi: (Boolean) -> Unit,
     scanError: String? = null,
     onDetails: () -> Unit = {},
+    onAds: () -> Unit = {},
+    onSkipAds: () -> Unit = {},
+    onDevOptions: () -> Unit = {},
+    onSkipLock: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
-    val active = when (guide) { Guide.SCAN -> 0; Guide.REVIEW -> 1; Guide.RESTART -> 2; Guide.DONE -> 3 }
+    val active = when (guide) { Guide.SCAN -> 0; Guide.REVIEW -> 1; Guide.RESTART -> 2; Guide.ADS -> 3; Guide.LOCK -> 4; Guide.DONE -> 5 }
     fun state(i: Int) = when { i < active -> StepState.DONE; i == active -> StepState.CURRENT; else -> StepState.LATER }
     val safe = counts?.get(Tier.SAFE) ?: 0
     val mostly = counts?.get(Tier.MOSTLY) ?: 0
@@ -176,7 +189,7 @@ fun HomeContent(
             if (guide == Guide.DONE) {
                 DoneCard(onScan)
             } else {
-                Text("Clean your phone in 3 steps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("Clean your phone in 5 steps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text("Follow the highlighted step.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -186,10 +199,10 @@ fun HomeContent(
                             button = "Try again", onClick = onScan, secondary = "Show details", onSecondary = onDetails)
                     } else StepCard(1, "Check your phone", state(0),
                         "Looks at every app on your phone and works out which ones are safe to remove. Nothing is changed yet.",
-                        doneText = "$safe safe, $mostly mostly okay. Tap to check again.", button = "Check now", onClick = onScan,
+                        doneText = if (counts == null) "Done. Tap to check again." else "$safe safe, $mostly mostly okay. Tap to check again.", button = "Check now", onClick = onScan,
                         onCardClick = onScan)
                     StepCard(2, "Remove junk", state(1),
-                        "Shows the apps that can be removed, in sections. Safe junk is already ticked; untick anything you want to keep.",
+                        "Shows the apps that can be removed, in sections. Junk is already ticked; untick anything you want to keep.",
                         doneText = "Done. Tap to open the list again.", button = "Review and remove", onClick = onReview,
                         onCardClick = onReview,
                         extra = {
@@ -202,7 +215,15 @@ fun HomeContent(
                     StepCard(3, "Restart your phone", state(2),
                         "Restarting makes the changes take effect. Open HyperDebloat again afterwards.",
                         button = "Restart now", onClick = onRestart, secondary = "I'll restart later", onSecondary = onSkipRestart,
-                        onCardClick = onRestart)
+                        onCardClick = if (state(2) == StepState.LATER) onRestart else null)
+                    StepCard(4, "Turn off ads", state(3),
+                        "HyperOS has ad switches in many places. HyperDebloat opens each one; you turn it off and come back.",
+                        button = "Start", onClick = onAds, secondary = "Skip", onSecondary = onSkipAds, onCardClick = onAds)
+                    StepCard(5, "Turn off debugging", state(4),
+                        "First check that calls, camera, payments and fingerprint work. If something broke, use Bring apps back below.\n\n" +
+                            "Then close the access HyperDebloat used:\n1. Tap Revoke USB debugging authorisations.\n" +
+                            "2. Turn off Developer options at the top.\n\nNext time, HyperDebloat asks you to turn it on and pair again.",
+                        button = "Open Developer options", onClick = onDevOptions, secondary = "Leave it on", onSecondary = onSkipLock)
                 }
             }
 
@@ -210,6 +231,7 @@ fun HomeContent(
             Text("Other options", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (guide != Guide.ADS) OptionRow("Turn off ads", "Opens each HyperOS ad setting for you, one by one.", onAds)
                 OptionRow("Bring apps back", "Undo. Puts back apps removed by this app or any other tool.", onRestore)
                 OptionRow("Choose apps yourself", "For experienced users. Shows every app with its risk level.", onCustom)
             }

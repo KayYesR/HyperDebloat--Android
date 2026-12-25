@@ -16,6 +16,10 @@ class Engine(
 ) {
     /** Folder for the connected phone and OS build (Connect-Phone). */
     var deviceDir: String = ""
+    /** Phone model, to find what was removed before a system update (each OS build has its own folder). */
+    var model: String = ""
+
+    private fun modelPrefix() = model.replace(Regex("[^\\w.-]"), "_") + "_"
 
     private val scanner = Scanner(shell, log)
     private val I = setOf(RegexOption.IGNORE_CASE)
@@ -221,11 +225,19 @@ class Engine(
     // ------------------------------------------------------------------------------------------
     fun removedState(): LinkedHashMap<String, String> {
         val h = LinkedHashMap<String, String>()
-        val text = storage.readText("$deviceDir/removed_state.json") ?: return h
+        val text = storage.readText("$deviceDir/removed_state.json") ?: stateBeforeUpdate() ?: return h
         try {
             Json.parse(text).asMap()?.forEach { (k, v) -> h[k] = v.asText() }
         } catch (_: Exception) { }
         return h
+    }
+
+    /** After a system update the new build has no record yet: use the latest one from an older build of this phone. */
+    private fun stateBeforeUpdate(): String? {
+        if (model.isEmpty()) return null
+        return storage.listDirs().filter { it != deviceDir && it.startsWith(modelPrefix()) }
+            .map { "$it/removed_state.json" }.filter { storage.exists(it) }
+            .maxByOrNull { storage.lastModified(it) }?.let { storage.readText(it) }
     }
 
     fun saveRemovedState(state: Map<String, String>) {

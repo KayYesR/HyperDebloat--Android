@@ -2,6 +2,8 @@ package io.github.kayyesr.hyperdebloat.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.provider.Settings
@@ -10,6 +12,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.kayyesr.hyperdebloat.BuildConfig
 import io.github.kayyesr.hyperdebloat.adb.AdbManager
 import io.github.kayyesr.hyperdebloat.adb.PairingService
+import io.github.kayyesr.hyperdebloat.core.AdGuide
+import io.github.kayyesr.hyperdebloat.core.AdStep
 import io.github.kayyesr.hyperdebloat.core.Classifier
 import io.github.kayyesr.hyperdebloat.core.CommunityLists
 import io.github.kayyesr.hyperdebloat.core.DeviceInfo
@@ -42,7 +46,18 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Where the user is in the guided flow on the home screen. */
-enum class Guide { SCAN, REVIEW, RESTART, DONE }
+enum class Guide { SCAN, REVIEW, RESTART, ADS, LOCK, DONE }
+
+/** The "Turn off ads" walkthrough: its steps for this phone, and how far the user is. */
+data class AdsState(
+    val steps: List<AdStep> = emptyList(),
+    val done: Set<String> = emptySet(),
+    val skipped: Set<String> = emptySet(),
+    /** The step whose screen was opened last, so its button turns into "Done". */
+    val opened: String = "",
+) {
+    val current: AdStep? get() = steps.firstOrNull { it.id !in done && it.id !in skipped }
+}
 
 sealed interface Screen {
     data object Setup : Screen
@@ -50,6 +65,7 @@ sealed interface Screen {
     data class Busy(val title: String) : Screen
     data class Pick(val spec: PickSpec) : Screen
     data object Reports : Screen
+    data object Ads : Screen
 }
 
 /** A package list to tick from. Completes with the ticked rows, or an empty list for Back. */
@@ -137,10 +153,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         get() = prefs.getBoolean("justRestarted", false)
         set(v) = prefs.edit().putBoolean("justRestarted", v).apply()
 
+    /** Finished once per HyperOS build: a system update can bring ad settings back, so it is offered again then. */
+    private var adsFinished: Boolean
+        get() = prefs.getString("adsFinished", "") == osBuild
+        set(v) = prefs.edit().putString("adsFinished", if (v) osBuild else "").apply()
+    /** "Leave it on" on the last step. */
+    private var lockSkipped: Boolean
+        get() = prefs.getBoolean("lockSkipped", false)
+        set(v) = prefs.edit().putBoolean("lockSkipped", v).apply()
+    private val osBuild: String = android.os.Build.VERSION.INCREMENTAL ?: ""
+
+    /** The last steps need no connection to the phone, so the home screen stays open without one. */
+    private fun homeWorksOffline() = _guide.value == Guide.ADS || _guide.value == Guide.LOCK || _guide.value == Guide.DONE
+
     private fun updateGuide() {
         _guide.value = when {
             restartPending -> Guide.RESTART
-            justRestarted && (needScan || rows == null) -> Guide.DONE
+            justRestarted && (needScan || rows == null) -> when {
+                !adsFinished -> Guide.ADS
+                devOptionsOn() && !lockSkipped -> Guide.LOCK
+                else -> Guide.DONE
+            }
             needScan || rows == null -> Guide.SCAN
             else -> Guide.REVIEW
         }
@@ -196,6 +229,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         adb.echo = { logger.line("  $it") }
+        updateGuide()
+        if (homeWorksOffline()) _screen.value = Screen.Home
         refreshSetup()
     }
 
@@ -237,7 +272,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setSaveRaw(on: Boolean) { _saveRaw.value = on; prefs.edit().putBoolean("saveRaw", on).apply() }
 
     fun showReports() { if (!working.get()) _screen.value = Screen.Reports }
-    fun goHome() { if (!working.get()) _screen.value = if (adb.state.value == AdbManager.State.CONNECTED) Screen.Home else Screen.Setup }
+    fun goHome() {
+        if (working.get()) return
+        updateGuide()
+        _screen.value = if (adb.state.value == AdbManager.State.CONNECTED || homeWorksOffline()) Screen.Home else Screen.Setup
+    }
 
     // ------------------------------------------------------------------------------------------
     // Setup and connection
@@ -263,6 +302,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Works out which setup step is next, and connects when everything is in place. */
     fun refreshSetup() {
         if (working.get() || phoneLock.isLocked) return
+        // Coming back from Settings may have finished a home screen step (Developer options turned off).
+        updateGuide()
         if (!notificationsAllowed() && !adb.everPaired && !prefs.getBoolean("notifySkipped", false)) {
             _setupStep.value = SetupStep.NOTIFY; _firstCheck.value = false; return
         }
@@ -277,7 +318,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // No Wi-Fi mode is tried first; wireless debugging only when Wi-Fi is connected.
                 val ok = io { adb.tryConnect(wireless = wifi) }
                 if (ok) {
-                    if (_screen.value == Screen.Setup) {
+                    if (_screen.value == Screen.Setup || (_screen.value == Screen.Home && engine == null)) {
                         try {
                             adb.debug("Reading phone details")
                             onConnected()
@@ -304,7 +345,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun goSetupIfHome() { if (_screen.value == Screen.Home) _screen.value = Screen.Setup }
+    private fun goSetupIfHome() { if (_screen.value == Screen.Home && !homeWorksOffline()) _screen.value = Screen.Setup }
 
     /**
      * The connection was lost in the middle of something: show the setup screen at the step that is really off,
@@ -370,7 +411,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun onConnected() {
         if (connectPhone() == null) return
         updateGuide()
-        _screen.value = Screen.Home
+        if (_screen.value == Screen.Setup) _screen.value = Screen.Home
         _noWifi.value = adb.noWifiMode
         // Turned on before, but the phone restarted since: switch it back on (once the phone is free).
         if (adb.noWifiMode && !adb.connectedLocally) pendingNoWifi = true
@@ -431,7 +472,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 logger.line("Using the check from ${saved.shownTime}")
             }
         }
-        engine = Engine(shell, storage, logger, dev.sdk, version).also { it.deviceDir = dev.deviceDir }
+        engine = Engine(shell, storage, logger, dev.sdk, version).also { it.deviceDir = dev.deviceDir; it.model = dev.model }
         _device.value = dev
         return dev
     }
@@ -533,6 +574,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try { io { ScanCache.save(storage, dev.key, System.currentTimeMillis(), _lastScan.value, result) } } catch (_: Exception) { }
         progress("Done", 1f)
         justRestarted = false
+        lockSkipped = false
         return result
     }
 
@@ -551,16 +593,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun recommended(rows: List<Row>) {
         // Safe and mostly-okay packages, setup junk, and the essential Google apps (in their own box, never ticked).
         val green = rows.filter {
-            it.tier == Tier.SAFE || it.tier == Tier.MOSTLY || (it.tier == Tier.APP && it.atSetup) || it.category == "Essential Google apps"
+            it.tier == Tier.SAFE || it.tier == Tier.MOSTLY || (it.tier == Tier.APP && it.atSetup) || it.category == "Essential Google apps" || it.preTick
         }
-        if (green.none { it.tier == Tier.SAFE || it.tier == Tier.MOSTLY || it.atSetup }) {
+        if (green.none { it.tier == Tier.SAFE || it.tier == Tier.MOSTLY || it.atSetup || it.preTick }) {
             notice("Nothing safe to remove", "Nothing on this phone is rated safe. Use Custom to look at the rest.")
             return
         }
         step("Recommended: ${green.size} packages")
         val picked = pick(PickSpec("Remove junk", green, "Remove selected", true,
             "", false, simple = true,
-            intro = "Safe junk is already ticked. Check each section, untick anything you want to keep, then tap Remove."))
+            intro = "Junk is already ticked. Check each section, untick anything you want to keep, then tap Remove."))
         if (picked.isEmpty()) { logger.line("Back. Nothing was removed."); return }
         if (!ask("Remove ${picked.size} apps?", "You can bring them back with Bring apps back.${iconAppNote(picked)}", yes = "Remove", no = "Cancel")) return
         removePackages(picked)
@@ -605,12 +647,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         progress("Checking the result", 0.85f)
 
-        // Fallback for apps HyperOS refuses to remove this way: the phone's own uninstall screen.
+        // Apps HyperOS refuses to remove this way (Meta services, for example) go to the phone's own uninstall
+        // screen, so they are really removed. Freezing is only for those the user or the phone turns down there.
         val failed = eng.notRemoved(results)
         if (failed.isNotEmpty()) {
             val names = failed.joinToString("\n• ") { appName(it.pkg) }
-            if (ask("${failed.size} apps are protected", "• $names\n\nTry the phone's own uninstall screen? You tap OK for each one. " +
-                    "This uninstalls fully, so Bring apps back may not restore them.", yes = "Try", no = "Skip")) {
+            if (ask("Remove ${failed.size} protected ${if (failed.size == 1) "app" else "apps"}?", "• $names\n\nHyperOS protects these, so you confirm each one on the phone's own uninstall screen. " +
+                    "Bring apps back may not restore them.\n\nFreeze keeps them on the phone, but they can't open.", yes = "Remove", no = "Freeze")) {
                 for (r in failed) {
                     if (!io { eng.openPhoneUninstall(r) }) continue
                     logger.line("  ${r.pkg}: uninstall screen opened")
@@ -688,6 +731,92 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    // ------------------------------------------------------------------------------------------
+    // Turn off ads: opens each ad setting; the user flips the switch. Works without the ADB connection.
+    // ------------------------------------------------------------------------------------------
+    private val _ads = MutableStateFlow(AdsState())
+    val ads: StateFlow<AdsState> = _ads
+
+    @Suppress("DEPRECATION")
+    private fun appFlags(pkg: String): Int? = try {
+        getApplication<Application>().packageManager.getApplicationInfo(pkg, 0).flags
+    } catch (_: Exception) {
+        null
+    }
+
+    fun showAds() {
+        if (working.get()) return
+        val done = prefs.getStringSet("adsDone_$osBuild", emptySet()).orEmpty().toMutableSet()
+        if ((appFlags(AdGuide.MSA) ?: 0) and ApplicationInfo.FLAG_SUSPENDED != 0) done.add("msa") // already frozen
+        _ads.value = AdsState(AdGuide.steps { appFlags(it) != null }, done)
+        _screen.value = Screen.Ads
+    }
+
+    /** Opens the step's screen, or the closest one this HyperOS version has. */
+    fun openAd(step: AdStep) {
+        val app = getApplication<Application>()
+        _ads.update { it.copy(opened = step.id, done = it.done - step.id, skipped = it.skipped - step.id) }
+        for (t in step.targets) {
+            val intent = when {
+                t.action.isNotEmpty() -> Intent(t.action).setPackage(t.pkg)
+                t.activity.isNotEmpty() -> Intent().setClassName(t.pkg, t.activity)
+                else -> app.packageManager.getLaunchIntentForPackage(t.pkg) ?: continue
+            }
+            try {
+                app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                logger.line("Ads: ${step.id} opened ${t.action.ifEmpty { t.activity.ifEmpty { t.pkg } }}")
+                return
+            } catch (e: Exception) {
+                logger.line("! Ads: ${step.id} could not open ${t.action.ifEmpty { t.activity.ifEmpty { t.pkg } }}: ${e.javaClass.simpleName}")
+            }
+        }
+        try { app.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+    }
+
+    fun adDone(id: String) {
+        _ads.update { it.copy(done = it.done + id, skipped = it.skipped - id, opened = "") }
+        prefs.edit().putStringSet("adsDone_$osBuild", _ads.value.done).apply()
+    }
+
+    fun adSkip(id: String) = _ads.update { it.copy(skipped = it.skipped + id, opened = "") }
+
+    /** Tapping a finished or skipped step makes it the current one again. */
+    fun adAgain(id: String) = _ads.update { it.copy(done = it.done - id, skipped = it.skipped - id, opened = "") }
+
+    /** Optional extra on the msa step. Unlike the switches it goes through ADB, so it needs the connection. */
+    fun freezeMsa() {
+        if (!working.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            phoneLock.lock()
+            try {
+                progress("Freezing msa")
+                val ok = adb.isConnected || io { adb.tryConnect(wireless = wifiConnected()) }
+                if (!ok || connectPhone() == null) {
+                    _screen.value = Screen.Ads
+                    notice("Not connected", "Freezing needs Wireless debugging. Turning msa off in Settings works without it.")
+                    return@launch
+                }
+                val eng = engine!!
+                if (io { eng.suspendPackage(AdGuide.MSA) }) {
+                    logger.line("${AdGuide.MSA}: frozen")
+                    adDone("msa")
+                } else notice("Could not freeze msa", eng.freezeError.ifEmpty { "The phone did not allow it." }, true)
+            } catch (e: Exception) {
+                notice("Could not freeze msa", errorReport(e, "Freeze msa"), true)
+            } finally {
+                phoneLock.unlock()
+                working.set(false)
+                _progress.value = null
+            }
+        }
+    }
+
+    fun finishAds() { adsFinished = true; goHome() }
+
+    /** "Skip" on the ads step and "Leave it on" on the last step. */
+    fun skipAds() { adsFinished = true; updateGuide() }
+    fun skipLock() { lockSkipped = true; updateGuide() }
 
     /** "I'll restart later" on the home screen: skip the restart step. */
     fun skipRestart() { restartPending = false; justRestarted = true; updateGuide() }
